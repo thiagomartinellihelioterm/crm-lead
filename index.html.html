@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM de Leads</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#EEF1F6;min-height:100vh}
+.app{max-width:1280px;margin:28px auto;border-radius:14px;overflow:hidden;box-shadow:0 4px 28px rgba(0,0,0,.12)}
+.topbar{background:#0D1F3C;padding:0 24px;display:flex;align-items:stretch}
+.brand{color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;flex:1;gap:6px}
+.brand em{color:#2EC4A0;font-style:normal}
+.sync-indicator{font-size:11px;color:rgba(255,255,255,.4);display:flex;align-items:center;gap:4px}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:#2EC4A0;flex-shrink:0}
+.sync-dot.off{background:#F5A623}
+.nav-btn{padding:0 20px;font-size:13px;color:rgba(255,255,255,.5);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;height:52px;white-space:nowrap}
+.nav-btn:hover{color:rgba(255,255,255,.85)}
+.nav-btn.active{color:#fff;border-bottom-color:#2EC4A0}
+.nav-exp{margin-left:auto;color:#2EC4A0!important;font-weight:600}
+.page{display:none;padding:24px;background:#fff}
+.page.active{display:block}
+/* loading */
+.loading-screen{display:flex;align-items:center;justify-content:center;padding:80px;flex-direction:column;gap:14px;background:#fff}
+.spinner{width:32px;height:32px;border:3px solid #E4E9F2;border-top-color:#2EC4A0;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* week bar */
+.week-bar{display:flex;align-items:center;gap:0;background:#F5F7FB;border:1px solid #E4E9F2;border-radius:9px;padding:4px;margin-bottom:18px;overflow-x:auto}
+.week-arrow{background:none;border:none;color:#8A94A6;font-size:18px;cursor:pointer;padding:5px 10px;border-radius:6px;line-height:1;flex-shrink:0}
+.week-arrow:hover{background:#E4E9F2;color:#0D1F3C}
+.week-tabs{display:flex;gap:3px;flex:1;overflow-x:auto;scrollbar-width:none}
+.week-tabs::-webkit-scrollbar{display:none}
+.week-tab{padding:7px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;color:#8A94A6;background:none;border:none;transition:all .15s;flex-shrink:0}
+.week-tab:hover{background:#E4E9F2;color:#0D1F3C}
+.week-tab.active{background:#0D1F3C;color:#fff}
+.week-tab .wcount{display:inline-block;background:rgba(46,196,160,.25);color:#0E6650;border-radius:99px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:5px}
+.week-tab.active .wcount{background:rgba(46,196,160,.35);color:#2EC4A0}
+/* metrics */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+.metric{background:#F5F7FB;border-radius:9px;padding:14px 16px}
+.metric .lbl{font-size:11px;color:#8A94A6;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.metric .val{font-size:26px;font-weight:700;color:#0D1F3C}
+.metric .sub{font-size:11px;color:#AAB2C0;margin-top:2px}
+.stitle{font-size:11px;font-weight:700;color:#8A94A6;text-transform:uppercase;letter-spacing:.08em;margin:20px 0 10px}
+.card{border:1px solid #E4E9F2;border-radius:10px;padding:18px;margin-bottom:4px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.frow3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.ffull{margin-bottom:12px}
+label{display:block;font-size:12px;color:#8A94A6;margin-bottom:5px;font-weight:600}
+input,select{width:100%;font-size:13px;padding:8px 11px;border:1px solid #D9DFE9;border-radius:7px;background:#fff;color:#1A2540;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%238A94A6' d='M5 7L0 2h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+input:focus,select:focus{border-color:#2EC4A0;box-shadow:0 0 0 3px rgba(46,196,160,.15)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 20px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.bdark{background:#0D1F3C;color:#fff}.bdark:hover{background:#162D50}
+.bgreen{background:#1D9E75;color:#fff}.bgreen:hover{background:#158A64}
+.bgreen:disabled{opacity:.4;cursor:not-allowed}
+.bghost{background:none;border:1px solid #D9DFE9;color:#8A94A6}.bghost:hover{background:#F5F7FB}
+.bred{background:none;border:1px solid #F5B8B8;color:#C0392B}.bred:hover{background:#FEF0F0}
+/* table */
+.tbl-wrap{overflow-x:auto;border:1px solid #E4E9F2;border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:980px}
+th{padding:9px 12px;text-align:left;font-size:11px;font-weight:700;color:#8A94A6;text-transform:uppercase;letter-spacing:.05em;background:#F5F7FB;border-bottom:1px solid #E4E9F2}
+td{padding:9px 12px;border-bottom:1px solid #F0F3F8;color:#1A2540;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#FAFBFD}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700}
+.bsSITE{background:#EBF3FD;color:#1A5FA8}.bsEMAIL{background:#EBF7EE;color:#1A6B35}.bsWHATSAPP{background:#E2F6F0;color:#0E6650}.bsOUT{background:#F2F3F5;color:#5A6275}
+.bstREP{background:#E2F6F0;color:#0E6650}.bstPERD{background:#FCEAEA;color:#B03030}.bstPEND{background:#FEF5E5;color:#8A5E0A}.bstNREP{background:#F2F3F5;color:#5A6275}
+.tag{background:#F2F3F5;color:#5A6275;padding:3px 8px;border-radius:5px;font-size:11px;white-space:nowrap}
+.email-cell{color:#378ADD;font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.alert-ok{background:#EDFBF5;border:1px solid #A3E9CE;color:#0E6650;padding:11px 16px;border-radius:8px;font-size:13px;margin-bottom:14px}
+/* dashboard */
+.charts2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.ccrd{border:1px solid #E4E9F2;border-radius:10px;padding:16px}
+.ccrd-full{border:1px solid #E4E9F2;border-radius:10px;padding:16px;margin-bottom:16px}
+.ctitle{font-size:11px;font-weight:700;color:#8A94A6;text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px}
+.bar-item{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.bar-lbl{width:80px;font-size:12px;color:#8A94A6;text-align:right;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;height:26px;background:#F0F2F5;border-radius:5px;overflow:hidden}
+.bar-fill{height:100%;border-radius:5px;display:flex;align-items:center;padding-left:9px}
+.bar-fill span{font-size:11px;color:#fff;font-weight:700}
+.nodata{text-align:center;color:#B0B8C8;font-size:13px;padding:32px 0}
+/* multi-select */
+.msel-wrap{position:relative}
+.msel-trigger{width:100%;min-height:38px;padding:5px 28px 5px 10px;border:1px solid #D9DFE9;border-radius:7px;background:#fff;cursor:pointer;display:flex;flex-wrap:wrap;gap:4px;align-items:center;position:relative;transition:border-color .15s}
+.msel-trigger:hover,.msel-trigger.open{border-color:#2EC4A0}
+.msel-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#8A94A6;font-size:10px;pointer-events:none}
+.msel-pill{background:#EBF3FD;color:#1A5FA8;border-radius:99px;font-size:11px;font-weight:600;padding:2px 8px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.msel-pill button{background:none;border:none;cursor:pointer;color:#1A5FA8;font-size:13px;line-height:1;padding:0}
+.msel-placeholder{font-size:13px;color:#AAB2C0}
+.msel-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #D9DFE9;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.10);z-index:200;overflow:hidden}
+.msel-search{padding:8px 10px;border-bottom:1px solid #F0F3F8}
+.msel-search input{border:1px solid #E4E9F2;border-radius:6px;padding:6px 9px;font-size:12px;width:100%;box-shadow:none}
+.msel-list{max-height:200px;overflow-y:auto}
+.msel-opt{display:flex;align-items:center;gap:9px;padding:8px 12px;cursor:pointer;font-size:13px;color:#1A2540;transition:background .1s}
+.msel-opt:hover{background:#F5F7FB}
+.msel-opt input[type=checkbox]{width:15px;height:15px;accent-color:#1D9E75;flex-shrink:0;cursor:pointer;padding:0}
+.msel-opt.sel{background:#F0FAF5}
+.msel-footer{padding:8px 12px;border-top:1px solid #F0F3F8;display:flex;gap:10px}
+.msel-link{font-size:11px;color:#1D9E75;cursor:pointer;background:none;border:none;padding:0;text-decoration:underline}
+.msel-link.gray{color:#AAB2C0}
+/* overlay */
+.overlay{position:fixed;inset:0;background:rgba(13,31,60,.45);z-index:999;display:none}
+.overlay.open{display:flex;justify-content:flex-end}
+.side{background:#fff;width:420px;height:100vh;overflow-y:auto;box-shadow:-6px 0 32px rgba(0,0,0,.14);display:flex;flex-direction:column}
+.shead{background:#0D1F3C;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.shead span{color:#fff;font-size:15px;font-weight:700}
+.sclose{background:none;border:none;color:rgba(255,255,255,.55);font-size:26px;cursor:pointer;line-height:1}
+.sclose:hover{color:#fff}
+.sbody{padding:20px;flex:1}
+.sfoot{padding:16px 20px;border-top:1px solid #E4E9F2;flex-shrink:0}
+.esec{margin-bottom:20px}
+.esectitle{font-size:11px;font-weight:700;color:#8A94A6;text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #E4E9F2;display:flex;align-items:center}
+.checks{display:grid;grid-template-columns:1fr 1fr}
+.chkrow{display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;border-radius:6px}
+.chkrow:hover{background:#F5F7FB}
+.chkrow input{width:15px;height:15px;cursor:pointer;accent-color:#1D9E75;flex-shrink:0;padding:0}
+.chkrow span{font-size:13px;color:#1A2540;cursor:pointer}
+.prevbox{background:#F0FAF5;border:1px solid #A3E9CE;border-radius:8px;padding:12px;font-size:13px;color:#1A2540;text-align:center;margin-bottom:14px}
+.prevbox strong{color:#0E6650;font-size:16px}
+.lnk{font-size:11px;color:#1D9E75;cursor:pointer;text-decoration:underline;background:none;border:none;padding:0}
+.lnkgray{font-size:11px;color:#AAB2C0;cursor:pointer;text-decoration:underline;background:none;border:none;padding:0}
+@media(max-width:720px){.app{margin:0;border-radius:0}.grid4{grid-template-columns:1fr 1fr}.charts2{grid-template-columns:1fr}.frow3{grid-template-columns:1fr}.frow{grid-template-columns:1fr}.side{width:100vw}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      &#9889;&nbsp;<em>LEADS</em>&nbsp;| CRM
+      <span class="sync-indicator" id="sync-status">
+        <span class="sync-dot off" id="sync-dot"></span>
+        <span id="sync-text">conectando...</span>
+      </span>
+    </div>
+    <button class="nav-btn active" onclick="showPage('registros',this)">&#128203; Registros</button>
+    <button class="nav-btn" onclick="showPage('dashboard',this)">&#128202; Dashboard</button>
+    <button class="nav-btn nav-exp" onclick="openExport()">&#8659; Exportar Excel</button>
+  </div>
+
+  <!-- REGISTROS -->
+  <div id="page-registros" class="page active">
+    <div id="alert-ok" class="alert-ok" style="display:none">&#10003; Lead salvo com sucesso!</div>
+    <div id="alert-err" class="alert-ok" style="display:none;background:#FCEAEA;border-color:#F5B8B8;color:#B03030"></div>
+    <div class="stitle" id="form-title">Novo lead</div>
+    <div class="card">
+      <div class="frow3">
+        <div><label>Origem</label>
+          <select id="f-source"><option>SITE</option><option>E-MAIL</option><option>WHATSAPP</option><option>INDICAÇÃO</option><option>OUTRO</option></select>
+        </div>
+        <div><label>Nome *</label><input id="f-name" placeholder="Nome completo"></div>
+        <div><label>Telefone</label><input id="f-phone" placeholder="55 11 99999-9999"></div>
+      </div>
+      <div class="frow">
+        <div><label>Data / hora do contato</label><input type="datetime-local" id="f-contactDate"></div>
+        <div><label>Necessidade / produto</label>
+          <select id="f-need">
+            <option value="">Selecione...</option>
+            <option>CHILLER</option><option>CHILLER INDUSTRIAL</option><option>CHILLER HOSPITALAR</option><option>CHILLER 200TR</option>
+            <option>DESUMIDIFICADOR INDUSTRIAL</option><option>LOCAÇÃO DE MÁQUINAS</option><option>FANCOILS</option>
+            <option>EVAPORADORA</option><option>TORRE DE RESFRIAMENTO</option><option>UNIDADE DE T.A.</option>
+            <option>NÃO FORNECEMOS</option><option>OUTRO</option>
+          </select>
+        </div>
+      </div>
+      <div class="frow">
+        <div><label>E-mail</label><input id="f-email" placeholder="email@exemplo.com"></div>
+        <div><label>Status</label>
+          <select id="f-status"><option>REPASSADO</option><option selected>PENDENTE</option><option>PERDIDO</option><option>NÃO REPASSADO</option></select>
+        </div>
+      </div>
+      <div class="frow">
+        <div><label>Repassado para</label>
+          <select id="f-forwardedTo">
+            <option value="">—</option>
+            <option>GUILHERME BRITO</option><option>SERGIO BAIA</option><option>THIAGO MARTINELLI</option>
+            <option>ANA LUIZA</option><option>SERGIO</option><option>PERDIDO</option><option>NÃO REPASSADO</option>
+          </select>
+        </div>
+        <div><label>Data / hora do repasse</label><input type="datetime-local" id="f-forwardedDate"></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn bdark" style="flex:1" onclick="submitLead()" id="btn-submit">Registrar lead</button>
+        <button class="btn bghost" id="btn-cancel" style="display:none" onclick="cancelEdit()">Cancelar</button>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:20px 0 8px">
+      <div class="stitle" style="margin:0" id="leads-count">carregando...</div>
+      <span style="font-size:11px;color:#AAB2C0" id="realtime-badge">&#128257; tempo real</span>
+    </div>
+    <div class="week-bar">
+      <button class="week-arrow" onclick="shiftWeeks(-1)">&#8249;</button>
+      <div class="week-tabs" id="week-tabs"></div>
+      <button class="week-arrow" onclick="shiftWeeks(1)">&#8250;</button>
+    </div>
+    <div id="tbl-container">
+      <div class="loading-screen"><div class="spinner"></div><span style="font-size:13px;color:#8A94A6">Carregando leads...</span></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">
+      <div style="font-size:13px;font-weight:600;color:#0D1F3C">Visualizando:</div>
+      <div class="week-bar" style="margin-bottom:0;flex:1;min-width:300px">
+        <button class="week-arrow" onclick="shiftDashWeeks(-1)">&#8249;</button>
+        <div class="week-tabs" id="dash-week-tabs"></div>
+        <button class="week-arrow" onclick="shiftDashWeeks(1)">&#8250;</button>
+      </div>
+    </div>
+    <div class="grid4" id="dash-metrics"></div>
+    <div class="ccrd-full">
+      <div class="ctitle">Volume de leads por semana</div>
+      <div style="position:relative;height:180px"><canvas id="chart-weekly"></canvas></div>
+    </div>
+    <div class="charts2">
+      <div class="ccrd"><div class="ctitle">Leads por origem</div><div id="chart-source"></div></div>
+      <div class="ccrd"><div class="ctitle">Status dos leads</div><div style="position:relative;height:210px"><canvas id="chart-status"></canvas></div></div>
+    </div>
+    <div class="charts2">
+      <div class="ccrd"><div class="ctitle">Leads por consultor</div><div id="wrap-team" style="position:relative"><canvas id="chart-team"></canvas></div></div>
+      <div class="ccrd"><div class="ctitle">Principais necessidades</div><div id="wrap-need" style="position:relative"><canvas id="chart-need"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT OVERLAY -->
+<div class="overlay" id="overlay" onclick="closeExportOutside(event)">
+  <div class="side">
+    <div class="shead">
+      <span>&#128228; Exportar para Excel</span>
+      <button class="sclose" onclick="closeExport()">&times;</button>
+    </div>
+    <div class="sbody">
+      <div class="esec">
+        <div class="esectitle">Filtros</div>
+        <div class="ffull"><label>Semana</label><div class="msel-wrap" id="ms-week-wrap"></div></div>
+        <div class="ffull"><label>Origem</label><div class="msel-wrap" id="ms-source-wrap"></div></div>
+        <div class="ffull"><label>Status</label><div class="msel-wrap" id="ms-status-wrap"></div></div>
+        <div class="ffull"><label>Repassado para</label><div class="msel-wrap" id="ms-team-wrap"></div></div>
+        <div class="frow" style="margin-bottom:0">
+          <div><label>Contato a partir de</label><input type="date" id="e-from" oninput="updatePreview()"></div>
+          <div><label>Contato até</label><input type="date" id="e-to" oninput="updatePreview()"></div>
+        </div>
+      </div>
+      <div class="esec">
+        <div class="esectitle">Colunas
+          <span style="margin-left:auto;display:flex;gap:10px">
+            <button class="lnk" onclick="selAllCols()">Todas</button>
+            <button class="lnkgray" onclick="selNoneCols()">Nenhuma</button>
+          </span>
+        </div>
+        <div class="checks" id="col-checks"></div>
+      </div>
+      <div class="prevbox" id="preview-box">— linhas &times; — colunas</div>
+    </div>
+    <div class="sfoot">
+      <button class="btn bgreen" style="width:100%;justify-content:center" id="btn-export" onclick="doExport()">&#8659; Baixar Excel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDKs (compat) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<script>
+/* ── Firebase init ── */
+var firebaseConfig = {
+  apiKey: "AIzaSyBArqjn35gh0n3gqMKYeCwfkS8YvvHMrJw",
+  authDomain: "crm---lead.firebaseapp.com",
+  projectId: "crm---lead",
+  storageBucket: "crm---lead.firebasestorage.app",
+  messagingSenderId: "220936772608",
+  appId: "1:220936772608:web:8038b9b4a20daeb810cce5"
+};
+firebase.initializeApp(firebaseConfig);
+var db = firebase.firestore();
+var leadsCol = db.collection('leads');
+
+/* ── State ── */
+var leads = [];
+var editingId = null;
+var activeWeekKey = 'ALL', dashWeekKey = 'ALL', weekOffset = 0, dashWeekOffset = 0;
+var chartStatus=null,chartTeam=null,chartNeed=null,chartWeekly=null;
+var selCols = ALL_COLS_keys();
+var msStates = {};
+var currentPage = 'registros';
+
+var ALL_COLS = [
+  {key:'source',label:'Origem'},{key:'name',label:'Nome'},{key:'phone',label:'Telefone'},
+  {key:'email',label:'E-mail'},{key:'contactDate',label:'Data contato'},{key:'need',label:'Necessidade'},
+  {key:'forwardedTo',label:'Repassado para'},{key:'forwardedDate',label:'Data repasse'},{key:'status',label:'Status'}
+];
+function ALL_COLS_keys(){return ALL_COLS.map(function(c){return c.key;});}
+
+var COLORS=['#1D9E75','#378ADD','#D85A30','#BA7517','#7F77DD','#C0392B','#8E44AD'];
+
+/* ── Firestore real-time listener ── */
+function startListener(){
+  leadsCol.orderBy('createdAt','desc').onSnapshot(function(snap){
+    leads = [];
+    snap.forEach(function(doc){
+      var d = doc.data();
+      d.id = doc.id;
+      leads.push(d);
+    });
+    setSyncStatus(true);
+    buildWeekTabs('week-tabs', activeWeekKey, weekOffset, 'selectWeek');
+    renderTable();
+    if(currentPage === 'dashboard'){
+      buildWeekTabs('dash-week-tabs', dashWeekKey, dashWeekOffset, 'selectDashWeek');
+      renderDashboard();
+    }
+  }, function(err){
+    setSyncStatus(false);
+    console.error('Firestore error:', err);
+    showErr('Erro ao conectar ao banco de dados. Verifique as regras do Firestore.');
+  });
+}
+
+function setSyncStatus(ok){
+  document.getElementById('sync-dot').className = 'sync-dot' + (ok?'':' off');
+  document.getElementById('sync-text').textContent = ok ? 'em tempo real' : 'desconectado';
+}
+
+/* ── CRUD ── */
+function submitLead(){
+  var f = getForm();
+  if(!f.name){document.getElementById('f-name').focus();return;}
+  f.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+  f.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+  var p;
+  if(editingId !== null){
+    delete f.createdAt;
+    f.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+    p = leadsCol.doc(editingId).update(f);
+  } else {
+    p = leadsCol.add(f);
+  }
+  p.then(function(){
+    clearForm(); cancelEdit();
+    var a=document.getElementById('alert-ok');a.style.display='block';
+    setTimeout(function(){a.style.display='none';},2500);
+  }).catch(function(e){showErr('Erro ao salvar: '+e.message);});
+}
+
+function deleteLead(id){
+  if(!confirm('Excluir este lead?'))return;
+  leadsCol.doc(id).delete().catch(function(e){showErr('Erro ao excluir: '+e.message);});
+}
+
+function showErr(msg){
+  var a=document.getElementById('alert-err');a.textContent=msg;a.style.display='block';
+  setTimeout(function(){a.style.display='none';},4000);
+}
+
+/* ── Week helpers ── */
+function weekStart(d){var dt=new Date(d);var day=dt.getDay();var diff=dt.getDate()-(day===0?6:day-1);var mon=new Date(dt.setDate(diff));mon.setHours(0,0,0,0);return mon;}
+function weekKey(d){if(!d)return null;try{var ws=weekStart(new Date(d));return ws.toISOString().slice(0,10);}catch(e){return null;}}
+function weekLabel(isoMon){var mon=new Date(isoMon+'T00:00:00');var sun=new Date(mon);sun.setDate(sun.getDate()+6);var fmt=function(dt){return dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});};return fmt(mon)+' – '+fmt(sun);}
+function getWeeks(){var keys={};leads.forEach(function(l){var k=weekKey(l.contactDate);if(k)keys[k]=(keys[k]||0)+1;});return Object.keys(keys).sort().map(function(k){return{key:k,label:weekLabel(k),count:keys[k]};});}
+function leadsForWeek(wk){if(!wk||wk==='ALL')return leads;var end=new Date(wk).getTime()+7*24*3600*1000;return leads.filter(function(l){if(!l.contactDate)return false;var t=new Date(l.contactDate).getTime();return t>=new Date(wk).getTime()&&t<end;});}
+
+function buildWeekTabs(containerId,activeKey,offset,onSelectFn){
+  var weeks=getWeeks();var container=document.getElementById(containerId);if(!container)return;
+  var pageSize=5,endIdx=weeks.length-offset,startIdx=Math.max(0,endIdx-pageSize),visible=weeks.slice(startIdx,endIdx);
+  var html='<button class="week-tab'+(activeKey==='ALL'?' active':'')+'" onclick="'+onSelectFn+'(\'ALL\')">Todos <span class="wcount">'+leads.length+'</span></button>';
+  visible.forEach(function(w){html+='<button class="week-tab'+(activeKey===w.key?' active':'')+'" onclick="'+onSelectFn+'(\''+w.key+'\')">Sem '+weekLabel(w.key)+' <span class="wcount">'+w.count+'</span></button>';});
+  container.innerHTML=html;
+}
+function selectWeek(key){activeWeekKey=key;buildWeekTabs('week-tabs',activeWeekKey,weekOffset,'selectWeek');renderTable();}
+function shiftWeeks(dir){var weeks=getWeeks();weekOffset=Math.max(0,Math.min(weekOffset-dir,Math.max(0,weeks.length-1)));buildWeekTabs('week-tabs',activeWeekKey,weekOffset,'selectWeek');}
+function selectDashWeek(key){dashWeekKey=key;buildWeekTabs('dash-week-tabs',dashWeekKey,dashWeekOffset,'selectDashWeek');renderDashboard();}
+function shiftDashWeeks(dir){var weeks=getWeeks();dashWeekOffset=Math.max(0,Math.min(dashWeekOffset-dir,Math.max(0,weeks.length-1)));buildWeekTabs('dash-week-tabs',dashWeekKey,dashWeekOffset,'selectDashWeek');}
+
+/* ── Formatting ── */
+function fmtD(d){if(!d)return'—';try{var dt=new Date(d);return dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}catch(e){return d;}}
+function fmtFull(d){if(!d)return'';try{var dt=new Date(d);return dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}catch(e){return d;}}
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escAttr(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
+function bSrc(s){var m={SITE:'bsSITE','E-MAIL':'bsEMAIL',WHATSAPP:'bsWHATSAPP'};return m[s]||'bsOUT';}
+function bSt(s){var m={REPASSADO:'bstREP',PERDIDO:'bstPERD',PENDENTE:'bstPEND','NÃO REPASSADO':'bstNREP'};return m[s]||'bstNREP';}
+
+/* ── Table ── */
+function renderTable(){
+  var subset=leadsForWeek(activeWeekKey==='ALL'?null:activeWeekKey);
+  var n=leads.length;
+  document.getElementById('leads-count').textContent=n+' lead'+(n!==1?'s':'')+' registrado'+(n!==1?'s':'');
+  var container=document.getElementById('tbl-container');
+  if(!subset.length){
+    container.innerHTML='<div style="text-align:center;padding:48px;color:#B0B8C8;font-size:13px;border:1px solid #E4E9F2;border-radius:9px">Nenhum lead neste período.</div>';
+    return;
+  }
+  var rows=subset.map(function(l){
+    var emailHtml=l.email?'<a href="mailto:'+esc(l.email)+'" class="email-cell" title="'+esc(l.email)+'">'+esc(l.email)+'</a>':'<span style="color:#D9DFE9">—</span>';
+    return'<tr>'+
+      '<td><span class="badge '+bSrc(l.source)+'">'+esc(l.source)+'</span></td>'+
+      '<td style="font-weight:600">'+esc(l.name)+'</td>'+
+      '<td style="color:#8A94A6;white-space:nowrap">'+esc(l.phone||'—')+'</td>'+
+      '<td>'+emailHtml+'</td>'+
+      '<td style="color:#8A94A6;white-space:nowrap">'+fmtD(l.contactDate)+'</td>'+
+      '<td>'+(l.need?'<span class="tag">'+esc(l.need)+'</span>':'—')+'</td>'+
+      '<td style="font-size:12px">'+esc(l.forwardedTo||'—')+'</td>'+
+      '<td style="color:#8A94A6;white-space:nowrap">'+fmtD(l.forwardedDate)+'</td>'+
+      '<td><span class="badge '+bSt(l.status)+'">'+esc(l.status)+'</span></td>'+
+      '<td><span style="display:flex;gap:5px">'+
+        '<button class="btn bghost" style="padding:4px 11px;font-size:12px" onclick="startEdit(\''+escAttr(l.id)+'\')">Editar</button>'+
+        '<button class="btn bred" style="padding:4px 11px;font-size:12px" onclick="deleteLead(\''+escAttr(l.id)+'\')">Excluir</button>'+
+      '</span></td></tr>';
+  }).join('');
+  container.innerHTML='<div class="tbl-wrap"><table><thead><tr><th>Origem</th><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Contato</th><th>Necessidade</th><th>Repassado para</th><th>Data repasse</th><th>Status</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
+/* ── Form ── */
+function getForm(){return{source:document.getElementById('f-source').value,name:document.getElementById('f-name').value.trim(),phone:document.getElementById('f-phone').value.trim(),email:document.getElementById('f-email').value.trim(),contactDate:document.getElementById('f-contactDate').value,need:document.getElementById('f-need').value,forwardedTo:document.getElementById('f-forwardedTo').value,forwardedDate:document.getElementById('f-forwardedDate').value,status:document.getElementById('f-status').value};}
+function setForm(l){document.getElementById('f-source').value=l.source||'SITE';document.getElementById('f-name').value=l.name||'';document.getElementById('f-phone').value=l.phone||'';document.getElementById('f-email').value=l.email||'';document.getElementById('f-contactDate').value=l.contactDate||'';document.getElementById('f-need').value=l.need||'';document.getElementById('f-forwardedTo').value=l.forwardedTo||'';document.getElementById('f-forwardedDate').value=l.forwardedDate||'';document.getElementById('f-status').value=l.status||'PENDENTE';}
+function clearForm(){setForm({status:'PENDENTE',source:'SITE'});}
+function startEdit(id){var l=leads.find(function(x){return x.id===id;});if(!l)return;editingId=id;setForm(l);document.getElementById('form-title').textContent='Editando lead';document.getElementById('btn-submit').textContent='Salvar alterações';document.getElementById('btn-cancel').style.display='inline-flex';window.scrollTo({top:0,behavior:'smooth'});}
+function cancelEdit(){editingId=null;clearForm();document.getElementById('form-title').textContent='Novo lead';document.getElementById('btn-submit').textContent='Registrar lead';document.getElementById('btn-cancel').style.display='none';}
+
+/* ── Page nav ── */
+function showPage(name,btn){
+  currentPage=name;
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn)btn.classList.add('active');
+  if(name==='dashboard'){buildWeekTabs('dash-week-tabs',dashWeekKey,dashWeekOffset,'selectDashWeek');renderDashboard();}
+}
+
+/* ── Dashboard ── */
+function renderDashboard(){
+  var subset=leadsForWeek(dashWeekKey==='ALL'?null:dashWeekKey);
+  var total=subset.length,rep=subset.filter(function(l){return l.status==='REPASSADO';}).length,perd=subset.filter(function(l){return l.status==='PERDIDO';}).length,pend=subset.filter(function(l){return l.status==='PENDENTE';}).length,taxa=total?Math.round((rep/total)*100):0;
+  document.getElementById('dash-metrics').innerHTML=
+    '<div class="metric"><div class="lbl">Total de leads</div><div class="val">'+total+'</div><div class="sub">'+(dashWeekKey==='ALL'?'todos os registros':'nesta semana')+'</div></div>'+
+    '<div class="metric"><div class="lbl">Repassados</div><div class="val" style="color:#0E6650">'+rep+'</div><div class="sub">'+taxa+'% de conversão</div></div>'+
+    '<div class="metric"><div class="lbl">Pendentes</div><div class="val" style="color:#8A5E0A">'+pend+'</div><div class="sub">aguardando repasse</div></div>'+
+    '<div class="metric"><div class="lbl">Perdidos</div><div class="val" style="color:#B03030">'+perd+'</div><div class="sub">não convertidos</div></div>';
+  var allWeeks=getWeeks();
+  if(chartWeekly){chartWeekly.destroy();chartWeekly=null;}
+  if(allWeeks.length)chartWeekly=new Chart(document.getElementById('chart-weekly'),{type:'bar',data:{labels:allWeeks.map(function(w){return weekLabel(w.key);}),datasets:[{data:allWeeks.map(function(w){return w.count;}),backgroundColor:allWeeks.map(function(w){return(dashWeekKey!=='ALL'&&w.key===dashWeekKey)?'#0D1F3C':'#2EC4A0';}),borderRadius:5,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:11},stepSize:1},grid:{color:'rgba(0,0,0,.05)'}}}}});
+  var srcMap={};subset.forEach(function(l){srcMap[l.source]=(srcMap[l.source]||0)+1;});
+  var srcE=Object.entries(srcMap).sort(function(a,b){return b[1]-a[1];});
+  document.getElementById('chart-source').innerHTML=srcE.length?srcE.map(function(e,i){return'<div class="bar-item"><div class="bar-lbl" title="'+esc(e[0])+'">'+esc(e[0])+'</div><div class="bar-track"><div class="bar-fill" style="width:'+(total?Math.round((e[1]/total)*100):0)+'%;background:'+COLORS[i%7]+'"><span>'+e[1]+'</span></div></div></div>';}).join(''):'<div class="nodata">Sem dados</div>';
+  var stLbls=['REPASSADO','PENDENTE','PERDIDO','NÃO REPASSADO'];
+  if(chartStatus){chartStatus.destroy();chartStatus=null;}
+  chartStatus=new Chart(document.getElementById('chart-status'),{type:'doughnut',data:{labels:stLbls,datasets:[{data:stLbls.map(function(s){return subset.filter(function(l){return l.status===s;}).length;}),backgroundColor:COLORS,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11},padding:10,boxWidth:10}}}}});
+  var teamMap={};subset.filter(function(l){return l.forwardedTo&&l.status==='REPASSADO';}).forEach(function(l){teamMap[l.forwardedTo]=(teamMap[l.forwardedTo]||0)+1;});
+  var teamE=Object.entries(teamMap).sort(function(a,b){return b[1]-a[1];});
+  if(chartTeam){chartTeam.destroy();chartTeam=null;}
+  var wt=document.getElementById('wrap-team');wt.style.height=Math.max(100,teamE.length*40)+'px';
+  if(teamE.length)chartTeam=new Chart(document.getElementById('chart-team'),{type:'bar',data:{labels:teamE.map(function(e){return e[0];}),datasets:[{data:teamE.map(function(e){return e[1];}),backgroundColor:'#1D9E75',borderRadius:5}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:11}}}}}});
+  var needMap={};subset.forEach(function(l){if(l.need)needMap[l.need]=(needMap[l.need]||0)+1;});
+  var needE=Object.entries(needMap).sort(function(a,b){return b[1]-a[1];}).slice(0,8);
+  if(chartNeed){chartNeed.destroy();chartNeed=null;}
+  var wn=document.getElementById('wrap-need');wn.style.height=Math.max(100,needE.length*38)+'px';
+  if(needE.length)chartNeed=new Chart(document.getElementById('chart-need'),{type:'bar',data:{labels:needE.map(function(e){return e[0];}),datasets:[{data:needE.map(function(e){return e[1];}),backgroundColor:'#378ADD',borderRadius:5}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:10}}}}}});
+}
+
+/* ── Multi-select ── */
+function createMultiSelect(containerId,options,placeholder,onChange){msStates[containerId]={selected:[],options:options,open:false,search:''};renderMS(containerId,placeholder,onChange);}
+function renderMS(id,ph,cb){
+  var wrap=document.getElementById(id);if(!wrap)return;
+  var state=msStates[id];
+  var filtered=state.options.filter(function(o){return!state.search||o.toLowerCase().indexOf(state.search.toLowerCase())>=0;});
+  var pillsHtml=state.selected.length?state.selected.map(function(s){return'<span class="msel-pill">'+esc(s)+'<button onclick="msRemove(\''+id+'\',\''+escAttr(s)+'\',event,\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')">&#215;</button></span>';}).join(''):'<span class="msel-placeholder">'+esc(ph||'Selecione...')+'</span>';
+  var dropHtml=state.open?'<div class="msel-dropdown"><div class="msel-search"><input type="text" placeholder="Buscar..." value="'+escAttr(state.search)+'" oninput="msSearch(\''+id+'\',this.value,\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')" onclick="event.stopPropagation()"></div><div class="msel-list">'+filtered.map(function(o){var checked=state.selected.indexOf(o)>=0;return'<div class="msel-opt'+(checked?' sel':'')+'" onclick="msToggle(\''+id+'\',\''+escAttr(o)+'\',\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')"><input type="checkbox"'+(checked?' checked':'')+' onclick="event.stopPropagation();msToggle(\''+id+'\',\''+escAttr(o)+'\',\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')">'+esc(o)+'</div>';}).join('')+'</div><div class="msel-footer"><button class="msel-link" onclick="msAll(\''+id+'\',\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')">Todos</button><button class="msel-link gray" onclick="msNone(\''+id+'\',\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')">Nenhum</button></div></div>':'';
+  wrap.innerHTML='<div class="msel-trigger'+(state.open?' open':'')+'" onclick="msOpen(\''+id+'\',\''+escAttr(ph)+'\',\''+escAttr(cb)+'\')">'+pillsHtml+'<span class="msel-arrow">&#9660;</span></div>'+dropHtml;
+}
+function msOpen(id,ph,cb){var state=msStates[id];state.open=!state.open;state.search='';renderMS(id,ph,cb);if(state.open)Object.keys(msStates).forEach(function(k){if(k!==id&&msStates[k].open){msStates[k].open=false;renderMS(k,'','updatePreview');}});}
+function msSearch(id,val,ph,cb){msStates[id].search=val;renderMS(id,ph,cb);}
+function msToggle(id,val,ph,cb){var state=msStates[id];var i=state.selected.indexOf(val);if(i>=0)state.selected.splice(i,1);else state.selected.push(val);renderMS(id,ph,cb);if(cb&&window[cb])window[cb]();}
+function msRemove(id,val,e,ph,cb){e.stopPropagation();msToggle(id,val,ph,cb);}
+function msAll(id,ph,cb){msStates[id].selected=msStates[id].options.slice();renderMS(id,ph,cb);if(cb&&window[cb])window[cb]();}
+function msNone(id,ph,cb){msStates[id].selected=[];renderMS(id,ph,cb);if(cb&&window[cb])window[cb]();}
+function msGet(id){return msStates[id]?msStates[id].selected:[];}
+document.addEventListener('click',function(e){Object.keys(msStates).forEach(function(id){if(msStates[id].open){var wrap=document.getElementById(id);if(wrap&&!wrap.contains(e.target)){msStates[id].open=false;renderMS(id,'','updatePreview');}}});});
+
+/* ── Export ── */
+function openExport(){
+  var weeks=getWeeks();
+  var teams=[...new Set(leads.map(function(l){return l.forwardedTo;}).filter(Boolean))].sort();
+  createMultiSelect('ms-week-wrap',weeks.map(function(w){return'Semana '+weekLabel(w.key);}), 'Todas as semanas','updatePreview');
+  createMultiSelect('ms-source-wrap',['SITE','E-MAIL','WHATSAPP','INDICAÇÃO','OUTRO'],'Todas as origens','updatePreview');
+  createMultiSelect('ms-status-wrap',['REPASSADO','PENDENTE','PERDIDO','NÃO REPASSADO'],'Todos os status','updatePreview');
+  createMultiSelect('ms-team-wrap',teams,'Todos os consultores','updatePreview');
+  selCols=ALL_COLS_keys();
+  document.getElementById('col-checks').innerHTML=ALL_COLS.map(function(c){return'<div class="chkrow" onclick="toggleCol(\''+c.key+'\')"><input type="checkbox" id="chk-'+c.key+'" checked onclick="event.stopPropagation();toggleCol(\''+c.key+'\')"><span>'+c.label+'</span></div>';}).join('');
+  document.getElementById('e-from').value='';document.getElementById('e-to').value='';
+  updatePreview();
+  document.getElementById('overlay').classList.add('open');
+}
+function closeExport(){document.getElementById('overlay').classList.remove('open');}
+function closeExportOutside(e){if(e.target.id==='overlay')closeExport();}
+function toggleCol(key){var i=selCols.indexOf(key);var cb=document.getElementById('chk-'+key);if(i>=0){selCols.splice(i,1);if(cb)cb.checked=false;}else{selCols.push(key);if(cb)cb.checked=true;}updatePreview();}
+function selAllCols(){selCols=ALL_COLS_keys();ALL_COLS.forEach(function(c){var cb=document.getElementById('chk-'+c.key);if(cb)cb.checked=true;});updatePreview();}
+function selNoneCols(){selCols=[];ALL_COLS.forEach(function(c){var cb=document.getElementById('chk-'+c.key);if(cb)cb.checked=false;});updatePreview();}
+
+function getExportFiltered(){
+  var weeks=getWeeks();
+  var selWks=msGet('ms-week-wrap');
+  var selWkKeys=selWks.map(function(label){var w=weeks.find(function(x){return'Semana '+weekLabel(x.key)===label;});return w?w.key:null;}).filter(Boolean);
+  var selSrc=msGet('ms-source-wrap'),selSt=msGet('ms-status-wrap'),selTeam=msGet('ms-team-wrap');
+  var from=document.getElementById('e-from').value,to=document.getElementById('e-to').value;
+  return leads.filter(function(l){
+    if(selWkKeys.length){var lw=weekKey(l.contactDate);if(!lw||selWkKeys.indexOf(lw)<0)return false;}
+    if(selSrc.length&&selSrc.indexOf(l.source)<0)return false;
+    if(selSt.length&&selSt.indexOf(l.status)<0)return false;
+    if(selTeam.length&&selTeam.indexOf(l.forwardedTo)<0)return false;
+    if(from&&l.contactDate&&l.contactDate<from)return false;
+    if(to&&l.contactDate&&l.contactDate>to+'T23:59')return false;
+    return true;
+  });
+}
+function updatePreview(){
+  var f=getExportFiltered();
+  document.getElementById('preview-box').innerHTML='<strong>'+f.length+'</strong> linha'+(f.length!==1?'s':'')+' &times; <strong>'+selCols.length+'</strong> coluna'+(selCols.length!==1?'s':'');
+  var btn=document.getElementById('btn-export');btn.disabled=!f.length||!selCols.length;btn.textContent='\u2659 Baixar Excel'+(f.length?' ('+f.length+' leads)':'');
+}
+function doExport(){
+  var filtered=getExportFiltered();if(!filtered.length||!selCols.length)return;
+  var cols=ALL_COLS.filter(function(c){return selCols.indexOf(c.key)>=0;});
+  var header=cols.map(function(c){return c.label;});
+  var rows=filtered.map(function(l){return cols.map(function(c){if(c.key==='contactDate'||c.key==='forwardedDate')return fmtFull(l[c.key]);return l[c.key]||'';});});
+  var ws=XLSX.utils.aoa_to_sheet([header].concat(rows));
+  ws['!cols']=cols.map(function(c,i){var max=Math.max(c.label.length,rows.reduce(function(m,r){return Math.max(m,(r[i]||'').length);},0));return{wch:Math.min(max+2,45)};});
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,'Leads',ws);XLSX.writeFile(wb,'leads_exportados.xlsx');
+}
+
+/* ── Start ── */
+startListener();
+</script>
+</body>
+</html>
